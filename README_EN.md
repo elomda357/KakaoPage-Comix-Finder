@@ -9,7 +9,17 @@
 3. Set **MAX_TITLES** (0 for all), optional **FORCE_REFRESH**, filtering, timeouts, delays and ranking. Click **START SCAN** once. Only menu metadata and saved history are needed to show the dashboard. Dependencies, browser setup, connectivity tests and title processing follow confirmation. Other cells require no prompts. Keep Colab connected and run one session per database.
 4. Open `MyDrive/KakaoPage_Comix_Finder/output/runs/<UTC run ID>/`. Check category errors, pending counts and stage timings before interpreting results.
 
-### Package sources
+## Cell 3 progress and recovery
+
+The live display shows recent requests, zero-based pages, saved unique titles, detail progress and filtering. The full trace is in `logs/finder.log`. Request counts include retries in this attempt. The catalog page can differ from the API page because an audience layout precedes its ranking feed. A question mark means the server did not supply a page count.
+
+For new scans, **Fetch missing details** is on by default. Each title missing a synopsis can require both overview and about. At the default 0.7 seconds between starts, 5,000 titles can take about 117 minutes for details alone. Turning this option off saves those requests but can reduce metadata for filtering and matching. Popularity ranking remains separate. The dashboard controls discovery pacing in seconds (0.7–60). In `config/settings.yaml`, see `kakaopage.request_delay_seconds`, `timeout_seconds` (20 per HTTP operation) and `max_pages_per_category` (0 for no page cap). A positive page cap can leave sources PARTIAL.
+
+Transient failures get at most three retries (2, 4, 8 seconds, extended for Retry-After). A server wait over 120 seconds or five consecutive transient title-detail failures pauses discovery. Wait for the indicated cooldown or service recovery before resuming. An invalid or repeated page is reported as ERROR. COMPLETE refers to catalog coverage. Detail failures are counted separately.
+
+After an interruption, stop the old runtime, open the updated notebook, keep **GITHUB_LATEST_COMMIT**, choose **RESUME** and the original run ID, then confirm **START SCAN**. Use the same Drive and SQLite database. SQLite commits title membership and cursor together. The page checkpoint `discovery.json` mirrors these cursors. Resumed checkpoints use a separate revision folder. Completed categories are skipped. A partial page replays from its saved offset. Older runs may repeat detail calls for titles without a synopsis because previous versions did not record those successes.
+
+## Package sources
 
 | Source | Behavior |
 |---|---|
