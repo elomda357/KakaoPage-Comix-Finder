@@ -2,35 +2,23 @@
 
 [Open the current notebook in Colab](https://colab.research.google.com/github/elomda357/KakaoPage-Comix-Finder/blob/main/KakaoPage_Comix_Finder.ipynb) · [العربية](README_AR.md)
 
-## Start a scan
+## Start a new scan with version 3
 
-1. Open the link above in a fresh runtime. Leave `ZIP_SOURCE` on **GITHUB_LATEST_COMMIT**. Choose **Runtime → Run all** and authorize Google Drive when prompted. Keep your existing Drive folder. An older notebook saved to Drive will still contain its older startup logic.
-2. In the first output, choose **NEW_RUN**. Search by English, Korean or ID. Choose **ALL_AVAILABLE_CATEGORIES** or **CUSTOM_SELECTION**, then review **EXCLUDED_CATEGORIES**. The bulk actions change inclusions only. Defaults in the example menu exclude Romance Fantasy, Romance and BL. Edit them freely.
-3. Set **MAX_TITLES** (0 for all), optional **FORCE_REFRESH**, filtering, timeouts, delays and ranking. Click **START SCAN** once. Only menu metadata and saved history are needed to show the dashboard. Dependencies, browser setup, connectivity tests and title processing follow confirmation. Other cells require no prompts. Keep Colab connected and run one session per database.
-4. Open `MyDrive/KakaoPage_Comix_Finder/output/runs/<UTC run ID>/`. Check category errors, pending counts and stage timings before interpreting results.
+Open the current notebook in a fresh Colab runtime, leave **GITHUB_LATEST_COMMIT** selected and choose **Runtime → Run all**. Authorize Drive. Confirm that Cell 1 prints Finder 3 and a package SHA256. Choose **NEW_RUN**, review sources and exclusions, then choose **ALL TITLES** or **SET A LIMIT** and enter a positive integer. Click **START SCAN** once. No later cell requests input.
 
-## Cell 3 progress and recovery
+All v3 data lives under `MyDrive/KakaoPage_Comix_Finder/finder-v3/`. Each new scan owns a fresh `database/<run-id>.db`, output folder, backups and checkpoints. Pre-v3 runs stay outside the v3 dashboard. New scans do not import titles, prior successes or pending work. FORCE_REFRESH requests a fresh catalog generation. The menu cache can be reused if the menu is unavailable and fallback is enabled.
 
-The live display shows recent requests, zero-based pages, saved unique titles, detail progress and filtering. The full trace is in `logs/finder.log`. Request counts include retries in this attempt. The catalog page can differ from the API page because an audience layout precedes its ranking feed. A question mark means the server did not supply a page count.
+The automatic download requests [codeload main](https://codeload.github.com/elomda357/KakaoPage-Comix-Finder/zip/refs/heads/main) with [GitHub archive](https://github.com/elomda357/KakaoPage-Comix-Finder/archive/refs/heads/main.zip) as fallback. Each address has three attempts with bounded timeouts and backoff. Setup checks the outer archive, inner ZIP, notebook consistency and required files. It uses the Git ZIP comment for the commit SHA. If unavailable, a separate API lookup can show the observed branch head. A failed API lookup does not prevent setup. Each main download is fresh. A failed download stops setup without substituting a cached package.
 
-For new scans, **Fetch missing details** is on by default. Each title missing a synopsis can require both overview and about. At the default 0.7 seconds between starts, 5,000 titles can take about 117 minutes for details alone. Turning this option off saves those requests but can reduce metadata for filtering and matching. Popularity ranking remains separate. The dashboard controls discovery pacing in seconds (0.7–60). In `config/settings.yaml`, see `kakaopage.request_delay_seconds`, `timeout_seconds` (20 per HTTP operation) and `max_pages_per_category` (0 for no page cap). A positive page cap can leave sources PARTIAL.
+**USE_EXISTING_DRIVE_ZIP** reads a compatible package from `MyDrive/KakaoPage_Comix_Finder/KakaoPage_Comix_Finder.zip`. **UPLOAD_FROM_COMPUTER** accepts a local ZIP. Only the optional **GITHUB_LATEST_RELEASE** source requires a published compatible release. Public main needs no credentials. For a private repository, use a read-only Contents token via Colab Secrets named `GITHUB_TOKEN` and enable `USE_COLAB_SECRET`. Never paste tokens in a notebook.
 
-Transient failures get at most three retries (2, 4, 8 seconds, extended for Retry-After). A server wait over 120 seconds or five consecutive transient title-detail failures pauses discovery. Wait for the indicated cooldown or service recovery before resuming. An invalid or repeated page is reported as ERROR. COMPLETE refers to catalog coverage. Detail failures are counted separately.
+## How the worklist is selected
 
-After an interruption, stop the old runtime, open the updated notebook, keep **GITHUB_LATEST_COMMIT**, choose **RESUME** and the original run ID, then confirm **START SCAN**. Use the same Drive and SQLite database. SQLite commits title membership and cursor together. The page checkpoint `discovery.json` mirrors these cursors. Resumed checkpoints use a separate revision folder. Completed categories are skipped. A partial page replays from its saved offset. Older runs may repeat detail calls for titles without a synopsis because previous versions did not record those successes.
+A target of 300 means 300 unique eligible IDs in total across the selected categories. The scheduler alternates sources. It continues past duplicates, blocked genres, review items, missing view counts and low counts until it reaches the target or runs out of accessible pages. Discovery can therefore record more than 300 unique titles. A page cut short by the cap stays PARTIAL. The report lists the shortfall and stop reason. Memberships are retained for observed titles. An excluded feed cannot reveal unseen memberships.
 
-## Package sources
+The minimum is **1,000,000 views inclusive** and can be raised. `91.3만` is 913,000, `100만` is 1,000,000 and `6.7억` is 670,000,000. Listing counts take priority. Missing counts trigger bounded overview checks. Each row records raw and normalized counts, source and time. Unknowns enter review and low counts remain in the raw catalog. Neither goes to Comix. Choose optional extra metadata if you need missing descriptions and credits. Full metadata costs additional requests.
 
-| Source | Behavior |
-|---|---|
-| GITHUB_LATEST_COMMIT | Resolve main to its exact commit and download the GitHub repository archive. No release required. |
-| GITHUB_LATEST_RELEASE | Resolve the latest published release tag to a commit. A missing release or inaccessible tag stops setup. |
-| USE_EXISTING_DRIVE_ZIP | Read the compatible package at `MyDrive/KakaoPage_Comix_Finder/KakaoPage_Comix_Finder.zip`. |
-| UPLOAD_FROM_COMPUTER | Use a compatible ZIP from the first-cell picker for this runtime. |
-
-GitHub packages are cached per SHA under `/content/finder-runtime`. Each setup rechecks the ref. Download failures are reported without substituting a Drive ZIP. The loader checks archive integrity, paths, expected modules and notebook consistency. It extracts into a fresh runtime directory. Only missing or incompatible dependencies are installed. The manifest records source, SHA, commit date, package hash, version and settings. Local ZIPs have no inferred Git SHA.
-
-Public access needs no token. For a private repository, use a read-only Contents token in the environment variable `GITHUB_TOKEN` or a Colab Secret named `GITHUB_TOKEN` with notebook access and enable `USE_COLAB_SECRET`. Never paste credentials into a notebook or share request headers. Run only code from a repository you trust.
+The scanner shares a paced KakaoPage client across two workers by default. A zero-based cursor, immutable page cache, SQLite transaction and per-page JSON checkpoint protect progress. Cell 3 shows a rolling display and writes details to `logs/<run-id>/finder.log`. Throttling, response times, browser rendering and Drive writes affect wall time. Colab GPUs cannot accelerate network requests.
 
 ## Webtoon inventory
 
@@ -62,64 +50,54 @@ The provider calls screen 104 “Book” inside Webtoons. The separate Books men
 
 The screen list does not supply every pagination parameter. For landing screens, the scanner uses an anonymous Chromium session after confirmation to read the selected screen's public first page and reuse its matching Webtoon route. Featured SUBTABs use layout cards. Audience feeds can include an additional paginated ranking. An unavailable or unrecognized response is reported as an error. The menu snapshot confirms labels and IDs. Live title endpoints, including audience sorts, still require verification in the target region. The age-restricted Complete Edition screen may require account access. The scanner does not use private browser cookies.
 
-To check changes, compare Drive's `checkpoints/menu_response.json` with the run's `categories.json`. If the API fails with no valid cache, new scans are disabled. In browser developer tools open Network → Fetch/XHR, filter `subtab/list`, reload the Webtoon page, then copy only the JSON response.
+To check changes, compare Drive's `checkpoints/menu.json` with the run's `categories.json`. If the API fails with no valid cache, new scans are disabled. In browser developer tools open Network → Fetch/XHR, filter `subtab/list`, reload the Webtoon page, then copy only the JSON response.
 
-## Limits, recovery and filtering
+## Verification and recovery
 
-- A source yields one distinct title before another source takes a turn. The cap counts unique series IDs across all sources, including previously known titles in the current selection. Page counts include local replays. The report lists cached pages separately. Each cursor stores its page, offset and pagination token. Sources are marked COMPLETE, PARTIAL, NOT_STARTED or ERROR. A title can have multiple memberships.
-- Use **NEW_RUN** with a higher limit or a different selection to expand coverage. Previously unstarted sources get priority. **FORCE_REFRESH** starts a new cache generation for selected sources, retaining prior pages, memberships and title records. Refresh checks for new listings. Successful Comix and popularity results remain reusable.
-- Exclusions override both selection modes. Known blocked memberships and matching primary genre metadata are checked after discovery. A blocked list cannot reveal unseen memberships without being fetched. **EXCLUDE_PRIMARY_ROMANCE_ONLY** controls secondary romance tags independently. Only PASS titles are verified. Ambiguous titles stay in review.
-- **RESUME** restores the saved settings, run ID and directory of an interrupted run. Select the appropriate entry in the first dashboard. A hard disconnect can leave RUNNING status. Stop that runtime first. Resumed exports go into a new revision. Completed runs are closed.
-- **RETRY_ERRORS** retries only failed PASS searches. **RANK_POPULARITY** uses the selected or latest completed full scan, reuses successes and processes pending or retryable failures without Comix or discovery. A legacy archive with only an exclusive CSV can only rank those saved candidates. **EXPORT_ONLY** snapshots the database. **TEST_CONNECTIONS** runs diagnostics.
-- Each run uses a UTC timestamp with a collision suffix when needed. The SQLite database, old outputs, backups, logs and checkpoints remain in place. New checkpoints use `checkpoints/<run-id>/checkpoint.json` and `popularity.json`. Keep enough Drive space for archives and backups.
+The SQLite queue holds every qualified ID before verification. Default batches contain 32 records. Three async Comix workers share HTTP connections, adaptive pacing and up to two reusable browser pages. Searches try public JSON and use a lazy browser pool for rendering when needed. Verification also checks aliases, relevant punctuation variants and plausible detail matches. Access challenges are never solved automatically. A failed search cannot prove absence.
 
-## Popularity and language
+After the first pass, the queue continues through pending work. Transient failures receive two additional title attempts by default. The maximum can be set to 0–5. The queue stores the last error, attempt time, next retry, query, checkpoint and result. Results are FOUND, NOT_FOUND, POSSIBLE_MATCH or ERROR_MAX_RETRIES. The latter is a terminal failure and is excluded from the successful verification count. The run summary distinguishes the percentage reaching a terminal state from the number actually verified.
 
-Ranking is on by default. `pass_titles_ranked.csv` accounts for every PASS title, including FOUND, NOT_FOUND and ERROR. `exclusive_candidates_ranked.csv` remains the NOT_FOUND subset. A separate popularity limit of zero processes all pending titles. An explicit limit leaves extra entries PENDING. Outcomes distinguish SUCCESS (a view count, including zero), NOT_AVAILABLE, RETRYABLE_ERROR and PERMANENT_ERROR. Missing counts stay blank. See `popularity_ranking_errors.csv` and the final report for totals. Up to four paced workers share the HTTP client. SQLite writes happen on one thread.
+Set a verification time budget in minutes if needed. Zero leaves the verification budget unlimited. A timed stop writes pending reports and an INCOMPLETE summary. For an interruption, stop the old runtime, use the same Drive, choose **RESUME** and select that v3 run ID. A hard disconnect may leave RUNNING in the dashboard. Only one session may use the same database at a time. Resume restores the saved settings and queue, skips successes and writes outputs to a new revision. An interrupted, uncommitted request may be repeated.
 
-FOUND means a title match. LANGUAGE_CONFIRMED requires an explicit English chapter tag. Missing or incomplete evidence stays LANGUAGE_UNKNOWN. NO_CHAPTERS_FOUND and explicitly non-English results are distinct. A network failure yields ERROR, never a negative search result.
+**RETRY_ERRORS**, **EXPORT_ONLY** and **RANK_POPULARITY** operate on independent snapshots of a selected completed v3 scan. Ranking uses saved counts. **TEST_CONNECTIONS** runs explicit service diagnostics.
 
-```text
-output/runs/2026-12-13_20-30-15/
-  run_manifest.json
-  categories.json
-  category_discovery_report.csv
-  scan_report.json
-  all_discovered_titles.csv
-  pass_titles_ranked.csv
-  exclusive_candidates_ranked.csv
-  popularity_ranking_errors.csv
-  revision_001_a18f02/    (when resumed)
-```
+## Reports
 
-## Comix Official Domains (`comix.li`, `comix.st`, `comix.ws` via `mycomix.info`)
-- **Dynamic Official Domain Discovery & Failover**: Legacy `comix.to` redirects to `/user/domain-move`. At startup, `ComixClient` fetches and validates official HTTPS domains from `https://mycomix.info` (strictly rejecting external/untrusted/non-HTTPS URLs), saves the verified domain list to `checkpoints/comix_domains_cache.json`, probes `/home` health, and automatically fails over across `comix.li`, `comix.st`, and `comix.ws` on timeouts, connection errors, HTTP 5xx, or domain-move pages. A valid HTTP 200 search returning 0 items (`items: []`) is treated as a legitimate `NOT_FOUND` (without unnecessary failover); only when all official domains fail is the title marked `ERROR`.
-- **High-Performance Search & Bounded Concurrency**: Reuses a single Playwright `Browser` + `BrowserContext` with nonessential assets blocked (`image`, `media`, `font`, `stylesheet`) and a pool of `COMIX_CONCURRENCY` (default `3`) warmed SPA worker tabs typing Hangul queries into `input[type="search"]` without reloading HTML/JS bundles. Controlled by `AdaptiveRateLimiter` (bounded slots, jittered pacing, automatic concurrency step-down on HTTP 429/503/timeout, and gradual recovery).
-- **Title Detail & Chapter Language Honesty**: Keep-alive `httpx.AsyncClient` concurrently fetches `/title/{hid}` SSR JSON (`<script id="initial-data">`). Public chapter rows (`.mpage__chapters .mchap-item`) do **not** expose explicit per-chapter language tags in the UI; the checker **never** infers English from English-looking scanlation group names and classifies chapters without explicit language evidence as `LANGUAGE_UNKNOWN` (`manual_review.csv`).
+Look in `finder-v3/output/runs/<run-id>/` or the latest revision listed in `run_manifest.json`.
 
----
+| File | Contents |
+|---|---|
+| `run_summary.json`, `scan_report.json` | Target, discovery and exclusion counts, queue outcomes, timing, completion and errors |
+| `category_discovery_report.csv`, `categories.json` | Per-source progress, coverage, failures and source metadata |
+| `all_discovered_titles.csv` | All inspected titles including exclusions |
+| `eligible_titles_1m_plus.csv` | Unique qualified worklist |
+| `excluded_below_1m_views.csv`, `view_count_unknown.csv` | BELOW_MIN_VIEW_THRESHOLD and VIEW_COUNT_UNKNOWN |
+| `exclusive_candidates.csv`, `exclusive_candidates_ranked.csv` | Successful NOT_FOUND searches and their ranking |
+| `pass_titles_ranked.csv`, `popularity_ranking_errors.csv` | Optional full ranking and ranking issues |
+| `comix_present.csv`, `comix_no_english.csv` | Found titles and explicitly confirmed absence of English |
+| `possible_matches.csv`, `manual_review.csv` | Ambiguous results and other reviews |
+| `pending_titles.csv`, `errors.csv` | Unfinished eligible work and exhausted failures |
 
-## Standard reports in each scan folder
+FOUND describes title identity. Only explicit language evidence supports ENGLISH_CONFIRMED or NO_ENGLISH_CHAPTERS_CONFIRMED. LANGUAGE_UNKNOWN, NO_CHAPTERS_FOUND and CHAPTER_DATA_UNAVAILABLE remain separate. NOT_FOUND refers to the configured searches and does not establish exclusivity outside Comix.
 
-1. `exclusive_candidates.csv` — Titles classified as `NOT_FOUND` across official Comix domains (never overwritten by Step 11).
-2. `exclusive_candidates_ranked.csv` — Output of Step 11 (`RANK_POPULARITY`), ranking unique `exclusive_candidates.csv` titles by KakaoPage view count and rating.
-3. `comix_present.csv` — Titles confidently `FOUND` on Comix with chapter/group/English status metadata.
-4. `comix_no_english.csv` — Titles `FOUND` where metadata positively confirms `ENGLISH_NOT_FOUND` or `NO_CHAPTERS_FOUND`.
-5. `manual_review.csv` — Ambiguous genre matches (`REVIEW`), uncertain Comix matches (`POSSIBLE_MATCH`), and `LANGUAGE_UNKNOWN` / `CHAPTER_DATA_UNAVAILABLE` titles.
-6. `errors.csv` — Failed requests (`ERROR`) ready for `RETRY_ERRORS`.
-7. `all_discovered_titles.csv` — Complete audit log of every title in this selection.
-8. `scan_report.json` — Summary counts, categories processed, duration, and discovery status.
+## Local tests and performance
 
----
-
-## Validation and profiling
-
-Extract the application ZIP and run these commands from `kakao_comix_finder/` with Python 3.11+.
+Extract the project ZIP and work in `kakao_comix_finder/` with Python 3.11+.
 
 ```bash
 python -m pip install -r requirements.txt
 python -m playwright install chromium
 python -m pytest -q
+for n in 300 1000 10000; do PYTHONPATH=. python tests/benchmark_future.py "$n"; done
 ```
 
-The offline tests exercise the browser pool in Chromium and simulate Colab, Drive, GitHub and service responses. Inspect `stage_seconds` in the manifest and final report for elapsed seconds across attempts. In one simulated 20-title run with a disconnect after export, discovery took 0.297 s, verification 0.073 s, export 0.046 s and popularity 0.053 s. The simulation injected 4 ms per KakaoPage call and 5 ms per Comix search. Reusing the 20 discovery overviews avoided 20 extra requests. These measurements describe the test fixture. Live latency, throttling and Drive I/O vary.
+The benchmark uses a fresh process, local SQLite, two synthetic sources, duplicates, low counts, missing listing counts and one transient failure per 100 selected titles. It exercises actual catalog, filtering, queue, checkpoint, report and ranking code. It removes network delay, browser navigation and retry sleeping. View checks include parsing, normalization and eligibility decisions within discovery. They overlap discovery and must not be added to its duration. Peak memory includes exports.
+
+| Target | Unique inspected | Discovery IDs/s | View checks/s | Comix titles/s | Retries | Peak MiB | DB MiB | Commits |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 300 | 375 | 2,386 | 15,867 | 3,394 | 3 | 47.7 | 0.77 | 144 |
+| 1,000 | 1,249 | 2,684 | 11,772 | 3,187 | 10 | 53.2 | 2.31 | 453 |
+| 10,000 | 12,499 | 3,417 | 13,658 | 2,259 | 100 | 120.7 | 21.73 | 4,424 |
+
+All three runs ended with zero pending titles and passed SQLite integrity checks. These are local processing rates. Live throughput depends on service policies, region, network latency, response formats and Drive performance.
