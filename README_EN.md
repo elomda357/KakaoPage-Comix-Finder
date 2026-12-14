@@ -56,7 +56,15 @@ To check changes, compare Drive's `checkpoints/menu.json` with the run's `catego
 
 The SQLite queue holds every qualified ID before verification. Default batches contain 32 records. Three async Comix workers share HTTP connections, adaptive pacing and up to two reusable browser pages. Searches try public JSON and use a lazy browser pool for rendering when needed. Verification also checks aliases, relevant punctuation variants and plausible detail matches. Access challenges are never solved automatically. A failed search cannot prove absence.
 
-After the first pass, the queue continues through pending work. Transient failures receive two additional title attempts by default. The maximum can be set to 0–5. The queue stores the last error, attempt time, next retry, query, checkpoint and result. Results are FOUND, NOT_FOUND, POSSIBLE_MATCH or ERROR_MAX_RETRIES. The latter is a terminal failure and is excluded from the successful verification count. The run summary distinguishes the percentage reaching a terminal state from the number actually verified.
+After the first pass, the queue continues through pending work. Transient failures receive two additional title attempts by default. The maximum can be set to 0–5. The queue stores the last error, attempt time, next retry, query, checkpoint and result. Results are FOUND, NOT_FOUND, POSSIBLE_MATCH, BLOCKED or ERROR_MAX_RETRIES. The last two outcomes are excluded from the verified count. The run summary distinguishes the percentage reaching a terminal state from the number actually verified.
+
+### Comix access and recovery in 3.0.1
+
+Cell 4 shows completed, verified, pending, blocked and failed counts. The public search is `GET /api/v1/manga` on the active official domain. A successful home page probe does not guarantee API access. A 403 establishes refusal of that request. Its cause may be unknown. The error includes the host, path, response type, challenge, authentication and rate limit indicators, and any Retry-After delay. The diagnostic omits the raw body, cookies and search terms.
+
+* A denied search goes to **BLOCKED** for review. The queue moves on without a retry, browser replay or host switch. RESUME recognizes earlier pending HTTP 401/403 errors, keeps the previous attempt count and skips completed rows. RETRY_ERRORS excludes known denials.
+* Three consecutive distinct denied searches pause verification for 15 minutes. Explicit authentication or challenge signals pause it immediately. A denied startup probe also pauses before title processing. Pending titles remain in SQLite. Export partial results, check the reported UTC time and use **RESUME** on the same ID only when access is permitted. An immediate resume honors the saved pause.
+* Timeouts, ordinary 5xx responses and HTTP 429 have bounded retries with exponential backoff. The client honors Retry-After. A server wait of 60 seconds or more pauses the queue for later resume. No automatic process restarts a paused run.
 
 Set a verification time budget in minutes if needed. Zero leaves the verification budget unlimited. A timed stop writes pending reports and an INCOMPLETE summary. For an interruption, stop the old runtime, use the same Drive, choose **RESUME** and select that v3 run ID. A hard disconnect may leave RUNNING in the dashboard. Only one session may use the same database at a time. Resume restores the saved settings and queue, skips successes and writes outputs to a new revision. An interrupted, uncommitted request may be repeated.
 
@@ -77,6 +85,7 @@ Look in `finder-v3/output/runs/<run-id>/` or the latest revision listed in `run_
 | `pass_titles_ranked.csv`, `popularity_ranking_errors.csv` | Optional full ranking and ranking issues |
 | `comix_present.csv`, `comix_no_english.csv` | Found titles and explicitly confirmed absence of English |
 | `possible_matches.csv`, `manual_review.csv` | Ambiguous results and other reviews |
+| `blocked_titles.csv` | Access denials for review, also listed in `manual_review.csv` |
 | `pending_titles.csv`, `errors.csv` | Unfinished eligible work and exhausted failures |
 
 FOUND describes title identity. Only explicit language evidence supports ENGLISH_CONFIRMED or NO_ENGLISH_CHAPTERS_CONFIRMED. LANGUAGE_UNKNOWN, NO_CHAPTERS_FOUND and CHAPTER_DATA_UNAVAILABLE remain separate. NOT_FOUND refers to the configured searches and does not establish exclusivity outside Comix.
