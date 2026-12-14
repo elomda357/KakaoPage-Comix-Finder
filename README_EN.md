@@ -2,6 +2,14 @@
 
 [Open the current notebook in Colab](https://colab.research.google.com/github/elomda357/KakaoPage-Comix-Finder/blob/main/KakaoPage_Comix_Finder.ipynb) · [العربية](README_AR.md)
 
+## 3.0.5 · Verified Drive exports
+
+For Colab scans, open **My Drive → KakaoPage_Comix_Finder → finder-v3 → output → runs → UTC run ID**. A resumed attempt uses a revision subfolder. Cell 6 prints the paths and a direct folder link when Drive exposes its ID. For all eligible titles use `eligible_titles_1m_plus.csv` or, after ranking, `pass_titles_ranked.csv`. An empty exclusive list is possible when no title was verified.
+
+Colab checks the mount and MyDrive before setup and again during export. Missing or redirected storage, incomplete files, changed headers, incorrect row counts, changed CSV values and mismatched eligible IDs stop the export. The eligible count comes from the run’s SQLite PASS records and discovery count, independent of any target limit. The manifest records the checked directory, time and CSV row counts in `export_readback`. This verifies the mounted files. Remote synchronization can be checked separately using the folder link.
+
+If a check fails, preserve the original files. Confirm the mounted account, folder access and available space before taking further action. A paused run may have a valid archive and still be **INCOMPLETE**. The last progress display now refreshes when processing stops. Blocked items count toward terminal progress only.
+
 ## 3.0.4 · Independent Chikari and MangaDex research
 
 **For a research-only check in Colab**, upload a copy of a small CSV through the runtime Files panel as `/content/sample.csv`. Check **RESEARCH_ONLY** in the first code cell, keep **GITHUB_LATEST_COMMIT**, choose **both**, **chikari** or **mangadex**, and run just that cell. The remaining scan cells do nothing in this mode. Download the CSV at the printed path before the runtime expires. The research workspace lives in the runtime. It does not mount Drive, create a production run or send queries to Comix.
