@@ -2,6 +2,37 @@
 
 [Open the current notebook in Colab](https://colab.research.google.com/github/elomda357/KakaoPage-Comix-Finder/blob/main/KakaoPage_Comix_Finder.ipynb) · [العربية](README_AR.md)
 
+## 3.0.3 · Independent metadata review
+
+**Keep Comix verification paused while access is denied.** The [Comix admin notice](https://comix.li/community/post/753) describes automated blocks. The [domain announcement](https://comix.li/community/post/13382) describes a directory, not an API grant. No documented permission for unattended Comix search was found. Access to [Browse](https://comix.li/browse) in a browser does not resolve a 403 from a script. Do not replay denials through another host or client.
+
+The optional provider uses [MangaDex](https://mangadex.org/) metadata for one title at a time. Follow the [MangaDex API usage policy](https://gitlab.com/mangadex-pub/mangadex-api-docs/-/blob/main/index.md). Credit MangaDex and use only in eligible projects without ads or paid services. No chapter images, accounts, Drive data or project databases are involved. The production pipeline never calls this tool.
+
+Extract the repository's inner ZIP into a fresh folder and enter `kakao_comix_finder`. In a Python environment with `httpx` installed, run the following without launching the notebook.
+
+```sh
+python -m src.mangadex "The Novel's Extra"
+```
+
+The adapter searches one page of up to 20 Korean-origin works and compares normalized titles and aliases exactly. Check the year and creators. For an ambiguous or truncated result, append `--edition UUID` using an exact candidate from that query. A single exact candidate triggers one English feed lookup automatically. No exact hit on this page cannot rule out alternate titles.
+
+`ENGLISH_LISTED` requires an explicit English chapter record linked to that edition, a positive page count and no external redirect. The first ten returned metadata rows are checked. An external link, missing language or empty feed cannot establish absence. Even positive evidence describes MangaDex alone. This tool prints JSON with `comix_checked=false` and never updates the Comix queue. It stops on access denial, challenge, redirect or rate limiting. A transient network error or 502/503/504 allows at most one bounded retry per request.
+
+### Comix 3.0.2 integration audit (unchanged in 3.0.3)
+
+These are implementation assumptions observed in `src/comix.py`, not an official API contract.
+
+| Purpose | Current requests and assumptions |
+|---|---|
+| Discovery and diagnostics | GET `https://mycomix.info` for links, legacy base `/home`, cached or configured origins and `/home` health probes. GET `/sitemap/index.xml` checks reachability only. With Playwright enabled the diagnostic also tries a Korean sample search. |
+| Search | GET `/api/v1/manga` with `keyword`, 1-based `page`, `order[relevance]=desc`, repeated `content_rating[]` and JSON Accept header. Expects a successful JSON object with `result.items`, a title and ID (hid, hash_id or id) per item, boolean `result.meta.hasNext` and matching page if provided. No API key flow. |
+| Rendered search | GET `/browse` with `q`, `sort=relevance:desc`, `page` and comma-separated `content_rating`, or a search input on that page. Still expects a matching keyword response from the same API path. The browser response listener checks keyword and path but does not enforce the same page validation. A denial must stop that request. |
+| Matching | Cleaned Korean title, English title and aliases. Default two-page limit, seven-day cache and up to three detail inspections. Scores below 70 are unmatched, 70+ possible, 88+ found with corroboration below 95. Limited search coverage cannot prove global absence. |
+| Details | GET supplied title path or `/title/{hid}` (optionally with slug). Expects an initial-data JSON script with queries for detail and groups, including alternative titles, creators and chapter hints. |
+| Chapters | Browser opens the title page, examines up to three pages of rendered chapter rows and checks explicit language tags. No direct call to `/api/v1/manga/{hid}/chapters`. Original work language, group names and chapter numbers cannot establish translation language. A partial sample cannot prove no English chapters. |
+
+A 403 is never a negative title match. [Cloudflare 1010](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1010/) identifies a client-signature denial. A separate JSON 403 with no challenge, authentication or rate-limit marker remains unexplained. Only resume after permitted access is confirmed.
+
 ## Start a new scan with version 3
 
 Open the current notebook in a fresh Colab runtime, leave **GITHUB_LATEST_COMMIT** selected and choose **Runtime → Run all**. Authorize Drive. Confirm that Cell 1 prints Finder 3 and a package SHA256. Choose **NEW_RUN**, review sources and exclusions, then choose **ALL TITLES** or **SET A LIMIT** and enter a positive integer. Click **START SCAN** once. No later cell requests input.
@@ -60,7 +91,7 @@ After the first pass, the queue continues through pending work. Transient failur
 
 ### Comix access and recovery in 3.0.1
 
-Cell 4 shows completed, verified, pending, blocked and failed counts. The public search is `GET /api/v1/manga` on the active official domain. A successful home page probe does not guarantee API access. A 403 establishes refusal of that request. Its cause may be unknown. The error includes the host, path, response type, challenge, authentication and rate limit indicators, and any Retry-After delay. The diagnostic omits the raw body, cookies and search terms.
+Cell 4 shows completed, verified, pending, blocked and failed counts. The existing provider requests `GET /api/v1/manga` on the selected domain. This is an observed website route without a published developer contract. A successful home page probe does not guarantee API access. A 403 establishes refusal of that request. Its cause may be unknown. The error includes the host, path, response type, challenge, authentication and rate limit indicators, and any Retry-After delay. The diagnostic omits the raw body, cookies and search terms.
 
 * A denied search goes to **BLOCKED** for review. The queue moves on without a retry, browser replay or host switch. RESUME recognizes earlier pending HTTP 401/403 errors, keeps the previous attempt count and skips completed rows. RETRY_ERRORS excludes known denials.
 * Three consecutive distinct denied searches pause verification for 15 minutes. Explicit authentication or challenge signals pause it immediately. A denied startup probe also pauses before title processing. Pending titles remain in SQLite. Export partial results, check the reported UTC time and use **RESUME** on the same ID only when access is permitted. An immediate resume honors the saved pause.
