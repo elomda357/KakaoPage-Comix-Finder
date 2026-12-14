@@ -110,3 +110,11 @@ The benchmark uses a fresh process, local SQLite, two synthetic sources, duplica
 | 10,000 | 12,499 | 3,417 | 13,658 | 2,259 | 100 | 120.7 | 21.73 | 4,424 |
 
 All three runs ended with zero pending titles and passed SQLite integrity checks. These are local processing rates. Live throughput depends on service policies, region, network latency, response formats and Drive performance.
+
+## Finder 3.0.2
+
+The weekday screen now follows the public dayofweek route. Today New accepts a single grouped response only when each date's declared count matches its cards. Other feeds still require pagination metadata. Reaching the global limit does not prove that every source succeeded. Check category errors separately.
+
+The progress bar and `verified_percent` measure verified coverage. The existing `verification_percent` measures terminal queue outcomes, including denials and exhausted retries. A paused run with three blocked and 297 pending has 0% verified coverage. Wait for permitted API access before resuming. A new attempt does not backfill discovery after the target was reached.
+
+Windows uses UTF-8 for saved JSON and closes backup database handles explicitly. For local tests use a short, fresh temporary directory, e.g. `python -m pytest --basetemp=./test-NEW-ID` with a unique unused name. Pytest clears an existing base directory. Install the requirements and Playwright Chromium first. The synthetic benchmark reports no peak memory value on Windows.
