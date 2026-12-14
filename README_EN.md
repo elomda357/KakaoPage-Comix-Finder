@@ -2,6 +2,43 @@
 
 [Open the current notebook in Colab](https://colab.research.google.com/github/elomda357/KakaoPage-Comix-Finder/blob/main/KakaoPage_Comix_Finder.ipynb) · [العربية](README_AR.md)
 
+## 3.0.4 · Independent Chikari and MangaDex research
+
+**For a research-only check in Colab**, upload a copy of a small CSV through the runtime Files panel as `/content/sample.csv`. Check **RESEARCH_ONLY** in the first code cell, keep **GITHUB_LATEST_COMMIT**, choose **both**, **chikari** or **mangadex**, and run just that cell. The remaining scan cells do nothing in this mode. Download the CSV at the printed path before the runtime expires. The research workspace lives in the runtime. It does not mount Drive, create a production run or send queries to Comix.
+
+**Local Windows usage.** Extract the inner ZIP to a new folder, enter `kakao_comix_finder` and use a Python environment with `httpx>=0.27`. For example, with a copy of a Finder export named `sample.csv` in this folder, run the following.
+
+```powershell
+python -m src.research sample.csv research-output --limit 2 --providers chikari mangadex
+```
+
+Use one or both provider names. The default is one input row, up to ten per command. A unique UTF-8 BOM CSV is created on each invocation. Repeating the command with the same workspace and page size reuses normalized responses for 24 hours and requests missing pages. Keep the workspace private. Never point it at a run directory. Research has no automatic production integration.
+
+* **KakaoPageProvider** reads supplied metadata. Use `Korean Title` and/or `English Title`. Optional fields include `KakaoPage ID`, `KakaoPage URL`, `KakaoPage Views`, `KakaoPage Category`, `Alternative Titles`, `Author`, `Artist`, `Publication Year` and `Type`. Finder's `View Count (Normalized)` and `Source Category` are recognized. Separate multiple names with pipes, commas or semicolons. Missing source data stays blank.
+* **ComixProvider** preserves input `Comix Search Status` and `Comix URL` independently. No status supplied means UNVERIFIED. No other service can change it.
+* **ChikariProvider** and **MangaDexProvider** submit only the supplied title queries and aliases for lookup, then request metadata for provider IDs. Creator and date comparisons happen locally. Each service has its own status, URL, chapter coverage, count, highest English number, groups, confidence and review notes. Data attribution belongs to [Chikari](https://chikari.moe/) and [MangaDex](https://mangadex.org/). Follow the [MangaDex usage policy](https://gitlab.com/mangadex-pub/mangadex-api-docs/-/blob/main/index.md).
+
+### How to interpret the report
+
+Confidence is a heuristic, not a probability. Exact normalized Korean, English or alias matches start at 80, 66 or 58 points respectively. Additional evidence includes a second distinct English title (+8), matching author and artist (+12 each), publication year (+8) and type (+3). A conflicting year prevents selection. A unique candidate needs at least 75 points. Multiple candidates with matching titles always require manual review. Queries are limited to four distinct supplied names. Truncation leaves the result UNVERIFIED.
+
+MATCHED means title identity only. NOT_FOUND means a successful empty search for the supplied queries within the provider's search scope. UNVERIFIED covers disabled providers, ambiguous editions, low confidence or a budget limit. BLOCKED indicates a refusal or policy hold. UNKNOWN indicates unreliable metadata or a transport failure. Read chapter coverage separately. A title may match while its chapter listing is incomplete.
+
+Counts deduplicate numeric chapter numbers across scans, including zero and decimals. The highest chapter is a number, not the total. Explicit English labels are required. Provider-supplied group names are reported for English entries only. Missing language or unnumbered English rows suppress definitive counts and highest numbers. Observed English numbers is a count of distinct confirmed numbers. MangaDex external links are excluded and counted separately. Zero hosted entries does not rule out translations elsewhere. The original `src.mangadex.review` remains available for single-edition review.
+
+### Chikari interface observations · 14 December 2026
+
+[Search](https://chikari.moe/search?q=Green+Skin) and the [Green Skin series page](https://chikari.moe/series/green-skin) were checked while signed out. No official versioned API specification or guaranteed quota was found. The [robots policy](https://chikari.moe/robots.txt) allowed crawling at review time. [Site rules](https://chikari.moe/rules) focus on participation. These observations do not authorize bulk extraction.
+
+| Public GET | Observed shape and handling |
+|---|---|
+| `/api/search?q=…&limit=10` | Array of title summaries with slug and medium. Both Korean and English queries worked. Testing page and offset repeated the first results. No reliable search cursor. A full result window or over eight distinct comic candidates requires review. |
+| `/api/series/{slug}` | Series object with title, alt_titles, type, status, year and authors with author/artist roles. Summary counts and preview rows may be stale. |
+| `/api/series/{slug}/chapters?limit=100&offset=0` | Object with items, total, limit, offset and scan_groups. Use item number, lang and scans[].name. Advance by rows received. Reject repeated rows, changed totals or incorrect offsets. |
+| `/api/series/{slug}/chapters/{number}` | Reader metadata with page references and scan selection. Verified once for shape only. This route and the images are never fetched by the adapter. |
+
+The research adapters use sequential requests, a minimum two-second interval and robots checks. Default budget is 30 requests per provider including robots and retries. Use `--budget` up to 100 and `--page-size` up to 100. One retry is allowed after a network timeout, a network error or a transient 502/503/504 without a server wait instruction. Rate limits persist for at least 15 minutes or the server's longer delay. Access refusals and challenges put the provider on hold. Respect holds and never switch hosts to repeat a denied request.
+
 ## 3.0.3 · Independent metadata review
 
 **Keep Comix verification paused while access is denied.** The [Comix admin notice](https://comix.li/community/post/753) describes automated blocks. The [domain announcement](https://comix.li/community/post/13382) describes a directory, not an API grant. No documented permission for unattended Comix search was found. Access to [Browse](https://comix.li/browse) in a browser does not resolve a 403 from a script. Do not replay denials through another host or client.
